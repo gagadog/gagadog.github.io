@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>gagadog — 折腾记录</title>
+    <link>https://gagadog.github.io/</link>
+    <description>掌机移植、系统改造、桌面小工具。写下来，是因为下次还会忘。</description>
+    <language>zh-CN</language>
+    <lastBuildDate>Sun, 13 Dec 2026 02:00:00 +0800</lastBuildDate>
+    <atom:link href="https://gagadog.github.io/feed.xml" rel="self" type="application/rss+xml"/>
+
+    <item>
+      <title>把 Android 游戏搬进 Linux 掌机：一次 Miyoo Flip 移植的完整流水线</title>
+      <link>https://gagadog.github.io/posts/miyoo-flip-android-port.html</link>
+      <guid isPermaLink="true">https://gagadog.github.io/posts/miyoo-flip-android-port.html</guid>
+      <pubDate>Sat, 12 Dec 2026 20:00:00 +0800</pubDate>
+      <category>移植</category>
+      <description>从拆包认引擎，到 IL2CPP 转 Mono、补 swappy、骗过 JNI、最后把触摸映射成摇杆——一台 RK3566 掌机跑起 APK 的完整流程。</description>
+    </item>
+
+    <item>
+      <title>Kodi 19.4 跑在 RK3566 上：Mali GBM/GLES 与 RKMPP 硬解</title>
+      <link>https://gagadog.github.io/posts/kodi-rk3566.html</link>
+      <guid isPermaLink="true">https://gagadog.github.io/posts/kodi-rk3566.html</guid>
+      <pubDate>Wed, 02 Dec 2026 21:00:00 +0800</pubDate>
+      <category>系统</category>
+      <description>为什么原厂固件自带的 Kodi 一播 1080p 就掉帧：从窗口系统换到 GBM、把渲染器指到 Mali 的 GLES、再让解码走 RKMPP。</description>
+    </item>
+
+    <item>
+      <title>给掌机做一个浏览器：Qt WebEngine 的三个坑</title>
+      <link>https://gagadog.github.io/posts/miyoo-flip-browser.html</link>
+      <guid isPermaLink="true">https://gagadog.github.io/posts/miyoo-flip-browser.html</guid>
+      <pubDate>Tue, 01 Dec 2026 22:00:00 +0800</pubDate>
+      <category>开发</category>
+      <description>没有窗口管理器、没有输入法、手柄也不是鼠标：记一次可用但慢的掌机浏览器是怎么凑出来的。</description>
+    </item>
+
+    <item>
+      <title>deskx：把 Android App 变成 Linux 桌面里的独立窗口</title>
+      <link>https://gagadog.github.io/posts/deskx.html</link>
+      <guid isPermaLink="true">https://gagadog.github.io/posts/deskx.html</guid>
+      <pubDate>Mon, 30 Nov 2026 19:30:00 +0800</pubDate>
+      <category>工具</category>
+      <description>Termux:X11 + XFCE 里跑 scrcpy 虚拟显示，再用脚本把每个 App 包成一个能双击的桌面条目。</description>
+    </item>
+  </channel>
+</rss>

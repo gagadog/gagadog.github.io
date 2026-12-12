@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>404 — 这里什么都没有</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0c0e">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/css/style.css">
+<script>
+(function () {
+  var t = "dark";
+  try { t = localStorage.getItem("theme") || "dark"; } catch (e) {}
+  document.documentElement.setAttribute("data-theme", t);
+})();
+</script>
+</head>
+<body>
+<main id="main">
+  <div class="container notfound">
+    <div class="code">404</div>
+    <h1>这个页面跑不起来</h1>
+    <p>链接可能过期了，或者它本来就没被写出来。</p>
+    <div class="hero-actions" style="justify-content:center;margin-top:4px">
+      <a class="btn btn-primary" href="/">回首页</a>
+      <a class="btn" href="/blog.html">看文章</a>
+    </div>
+  </div>
+</main>
+</body>
+</html>

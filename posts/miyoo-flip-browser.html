@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>给掌机做一个浏览器 — gagadog</title>
+<meta name="description" content="在 Miyoo Flip 上用 Qt WebEngine 做浏览器：没有窗口管理器、没有输入法、手柄不是鼠标，三个坑的解决过程。">
+<meta name="theme-color" content="#0b0c0e">
+<meta property="og:type" content="article">
+<meta property="og:title" content="给掌机做一个浏览器">
+<meta property="og:description" content="Qt WebEngine 在 640×480 掌机上的三个坑。">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/style.css">
+<script>
+(function () {
+  var t = "dark";
+  try { t = localStorage.getItem("theme") || "dark"; } catch (e) {}
+  document.documentElement.setAttribute("data-theme", t);
+})();
+</script>
+</head>
+<body>
+<div class="progress" data-progress></div>
+<a class="skip-link" href="#main">跳到正文</a>
+
+<header class="site-header is-solid">
+  <div class="container header-inner">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">g</span>
+      <span>gagadog</span>
+    </a>
+    <nav class="nav" id="nav">
+      <a href="../index.html">首页</a>
+      <a href="../blog.html" aria-current="page">文章</a>
+      <a href="../projects.html">项目</a>
+      <a href="../about.html">关于</a>
+    </nav>
+    <div class="header-tools">
+      <a class="icon-btn" href="https://github.com/gagadog" target="_blank" rel="noopener" aria-label="GitHub 主页">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.55v-2.1c-3.2.7-3.88-1.4-3.88-1.4-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.5 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .3.2.66.8.55A11.5 11.5 0 0 0 12 .5Z"/></svg>
+      </a>
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="切换主题">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <button class="icon-btn menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-label="打开菜单">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="container">
+    <article class="article-wrap">
+      <header class="article-head">
+        <nav class="crumbs"><a href="../blog.html">← 文章</a><span>/</span><span>开发</span></nav>
+        <h1>给掌机做一个浏览器：Qt WebEngine 的三个坑</h1>
+        <div class="article-meta">
+          <time datetime="2026-12-01">2026.12.01</time>
+          <span class="sep"></span><span>7 分钟</span>
+          <span class="sep"></span><span>Qt · WebEngine</span>
+        </div>
+      </header>
+
+      <div class="prose">
+        <p>
+          想查个攻略，得掏出手机或者开电脑，挺烦的。掌机就在手边，为什么不给它一个浏览器？
+          结果这一做，才发现「浏览器」这三个字在 640×480、没有窗口管理器、没有键盘的系统上有多离谱。
+        </p>
+
+        <h2>坑一：没有窗口管理器</h2>
+
+        <p>
+          桌面 Linux 上，一个窗口就是 <code>QMainWindow</code>，拖拽、缩放、焦点全由 WM 管。
+          掌机上什么都没有，最省事的是 <strong>EGLFS</strong>：程序直接接管屏幕，全屏就是唯一形态。
+          好处是没有依赖，坏处是所有 UI 都得自己画——地址栏、返回按钮、书签列表、下载提示。
+        </p>
+
+        <p>
+          输入框的弹出候选框尤其要注意。Qt 的 <code>QInputMethod</code> 在 EGLFS 下没有平台实现，
+          必须自己提供一个：监听 <code>inputMethodEvent</code>，把候选词画在光标上方，
+          并且保证它不会被网页内容盖住（是的，WebEngine 的合成层不认普通的窗口 z-order）。
+        </p>
+
+        <h2>坑二：没有输入法</h2>
+
+        <p>
+          掌机没有实体键盘，输入只能靠自绘软键盘。麻烦的是拼音：不能只做「一个键一个字母」，
+          还得有候选词，否则打个中文网址都费劲。
+        </p>
+
+        <p>
+          我的做法是把输入法独立成一层，不塞进 Chromium 的 IME 接口：
+          软键盘把按键事件交给一个纯 Qt 的输入控制器，候选确定之后再用
+          <code>page-&gt;runJavaScript()</code> 把字符串塞进当前焦点元素。
+          这样不用碰 WebEngine 内部，缺点是对富文本框的支持一般——够用了，我要输入的是搜索框。
+        </p>
+
+        <pre><code>// 候选词上屏：不碰 IME，直接改焦点元素的值
+page-&gt;runJavaScript(QString(
+  "(() =&gt; { const el = document.activeElement;"
+  " if (!el) return;"
+  " el.value += %1;"
+  " el.dispatchEvent(new Event('input', {bubbles:true}));"
+  "})();").arg(jsString));</code></pre>
+
+        <h2>坑三：手柄不是鼠标</h2>
+
+        <p>
+          最直觉的做法是把摇杆映射成鼠标移动。直接这么干会很难用：屏幕小、摇杆回中慢、没有加速曲线，
+          光标要么移不动，要么一推就飞。
+        </p>
+
+        <p>
+          调到手感能接受，靠的是三件事：
+        </p>
+
+        <ul>
+          <li><strong>死区</strong>：摇杆 15% 以内视为不动，避免漂移。</li>
+          <li><strong>加速度曲线</strong>：推一点点是慢速微调，推到底是全速，指数大约 2.0。</li>
+          <li><strong>页面缩放</strong>：把默认缩放调到 1.25，链接的可点击面积变大，误触明显减少。</li>
+        </ul>
+
+        <p>
+          滚动用右摇杆，A 键点击，B 键返回，Start 呼出菜单。这几个映射定了之后，整台机器突然就「像个浏览器」了。
+        </p>
+
+        <h2>性能和内存</h2>
+
+        <p>
+          WebEngine 是个大件。默认会起多个渲染进程，1GB 内存的设备开三个标签就开始换页。
+          编译期和运行期都能省：
+        </p>
+
+        <pre><code>export QTWEBENGINE_CHROMIUM_FLAGS="\
+  --disable-gpu-sandbox \
+  --disable-dev-shm-usage \
+  --js-flags=--max-old-space-size=192 \
+  --disable-features=Translate,MediaRouter"
+
+export QTWEBENGINE_DISABLE_SANDBOX=1</code></pre>
+
+        <p>
+          代价是安全性：关掉沙箱之后，恶意网页的隔离就靠不住了。
+          对一个只上固定几个站点、不登录任何账号的掌机浏览器来说，这个交易我认。
+        </p>
+
+        <h2>它现在能干什么</h2>
+
+        <p>
+          看维基、查攻略、读纯文本的文档站、看 B 站的低清视频——这些都可以。
+          视频基本靠 CPU 软解，能播但费电；现代 SPA 站点（尤其是重前端框架的）加载会慢到让人怀疑人生。
+        </p>
+
+        <p>
+          但它解决了一个真问题：查东西的时候不用离开这台机器。
+          项目在 <a href="https://github.com/gagadog/miyoo-flip-browser" target="_blank" rel="noopener">miyoo-flip-browser</a>，
+          自带启动器和拼音输入法，装上就能用。
+        </p>
+      </div>
+
+      <div class="article-foot">
+        <div class="tags">
+          <span class="tag">Qt</span>
+          <span class="tag">WebEngine</span>
+          <span class="tag">输入法</span>
+          <span class="tag">手柄</span>
+        </div>
+        <a class="more" href="../blog.html">← 返回文章列表</a>
+      </div>
+
+      <nav class="pager">
+        <a href="kodi-rk3566.html"><span class="dir">← 上一篇</span><span class="t">Kodi 19.4 跑在 RK3566 上</span></a>
+        <a class="next" href="deskx.html"><span class="dir">下一篇 →</span><span class="t">deskx：Android App 桌面化</span></a>
+      </nav>
+    </article>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <span class="sig"><b>gagadog</b> · © <span data-year>2026</span> · 手写 HTML，没有构建步骤</span>
+    <div class="footer-links">
+      <a href="https://github.com/gagadog" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.55v-2.1c-3.2.7-3.88-1.4-3.88-1.4-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.5 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .3.2.66.8.55A11.5 11.5 0 0 0 12 .5Z"/></svg>
+        GitHub
+      </a>
+      <a href="../feed.xml">RSS</a>
+      <a href="#main">回到顶部 ↑</a>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/js/posts.js"></script>
+<script src="../assets/js/site.js"></script>
+</body>
+</html>

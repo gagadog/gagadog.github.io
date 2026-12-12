@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kodi 19.4 跑在 RK3566 上 — gagadog</title>
+<meta name="description" content="在 Miyoo Flip 原厂固件上移植 Kodi 19.4：GBM 直接显示、Mali GLES 渲染、RKMPP 硬解、中文界面与手柄映射。">
+<meta name="theme-color" content="#0b0c0e">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Kodi 19.4 跑在 RK3566 上">
+<meta property="og:description" content="GBM 显示、Mali GLES 渲染、RKMPP 硬解与手柄映射。">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/style.css">
+<script>
+(function () {
+  var t = "dark";
+  try { t = localStorage.getItem("theme") || "dark"; } catch (e) {}
+  document.documentElement.setAttribute("data-theme", t);
+})();
+</script>
+</head>
+<body>
+<div class="progress" data-progress></div>
+<a class="skip-link" href="#main">跳到正文</a>
+
+<header class="site-header is-solid">
+  <div class="container header-inner">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">g</span>
+      <span>gagadog</span>
+    </a>
+    <nav class="nav" id="nav">
+      <a href="../index.html">首页</a>
+      <a href="../blog.html" aria-current="page">文章</a>
+      <a href="../projects.html">项目</a>
+      <a href="../about.html">关于</a>
+    </nav>
+    <div class="header-tools">
+      <a class="icon-btn" href="https://github.com/gagadog" target="_blank" rel="noopener" aria-label="GitHub 主页">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.55v-2.1c-3.2.7-3.88-1.4-3.88-1.4-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.5 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .3.2.66.8.55A11.5 11.5 0 0 0 12 .5Z"/></svg>
+      </a>
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="切换主题">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <button class="icon-btn menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-label="打开菜单">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="container">
+    <article class="article-wrap">
+      <header class="article-head">
+        <nav class="crumbs"><a href="../blog.html">← 文章</a><span>/</span><span>系统</span></nav>
+        <h1>Kodi 19.4 跑在 RK3566 上：Mali GBM/GLES 与 RKMPP 硬解</h1>
+        <div class="article-meta">
+          <time datetime="2026-12-02">2026.12.02</time>
+          <span class="sep"></span><span>8 分钟</span>
+          <span class="sep"></span><span>Kodi · RK3566</span>
+        </div>
+      </header>
+
+      <div class="prose">
+        <p>
+          掌机上看片这件事，说难不难：屏幕就那么大，能放的码率也有限。
+          但原厂固件里那个 Kodi，一放 1080p 的 H.264 就开始掉帧，HEVC 干脆黑屏。
+          它不是不会放，是<strong>解码器和渲染路径全走错了</strong>。
+        </p>
+
+        <h2>先看它到底在干什么</h2>
+
+        <p>
+          开一个调试日志，播放时观察两行：视频解码器选了什么，渲染器走的是哪条路。
+          典型的「能播但很卡」长这样：
+        </p>
+
+        <pre><code>CVideoPlayerVideo - Created audio/video player
+ffmpeg[0] - codec: h264, pix_fmt: yuv420p
+CWinSystemX11GLContext::CreateNewWindow - GL 1.4 (software)
+CProcessInfo::CreateRenderer - Renderer: GL</code></pre>
+
+        <p>
+          三个信号：走的是 X11、拿到的 GL 是软件实现、解码在 CPU 上。
+          RK3566 的 Mali GPU 只有 GLES 驱动（<code>libmali.so</code>），根本没有桌面 GL；
+          而 H.264 / HEVC 的硬解单元（RKMPP）如果没接上，软解 1080p 就只有个位数帧率。
+        </p>
+
+        <h2>绕开 X11：直接上 GBM</h2>
+
+        <p>
+          掌机上本来就没有什么窗口管理器，多一层 X 只是多一层开销和不确定性。
+          Kodi 支持用 <strong>GBM</strong>（DRM 的直接渲染后端）拿到屏幕，配合 EGL + GLES 就够了。
+          编译时把平台锁死在 GBM：
+        </p>
+
+        <pre><code>./configure \
+  --host=aarch64-linux-gnu \
+  --with-platform=gbm \
+  --enable-gles \
+  --disable-x11 \
+  --disable-wayland \
+  --enable-alsa \
+  --enable-joystick \
+  --disable-pulseaudio \
+  --prefix=/usr</code></pre>
+
+        <p>
+          这里的每个 <code>--disable</code> 都是刻意的。原厂系统里没有完整的 PulseAudio，
+          ALSA 更可靠；X11 和 Wayland 都没有，不如别让 configure 找到它们——
+          否则它会在运行时尝试加载一堆不存在的库，然后以一种很含糊的方式失败。
+        </p>
+
+        <p>
+          还有一个容易漏的点：<strong>Mali blob 要选对</strong>。
+          <code>libmali.so</code> 有 X11 版、Wayland 版、GBM 版，名字一样功能不同。
+          用错版本的表现是 EGL 初始化成功、第一帧也出来了，然后卡住不动。
+        </p>
+
+        <pre><code># 运行时确认真的在用硬件渲染
+export MALI_NATIVE_BUFFER=1
+./kodi.bin --debug 2&gt;&amp;1 | grep -iE "egl|gles|renderer"</code></pre>
+
+        <h2>让解码走 RKMPP</h2>
+
+        <p>
+          Kodi 自己的解码是 FFmpeg 软解。要吃到硬解，得让 FFmpeg 带 RKMPP 支持，
+          并且让解码出来的帧以 <strong>DMA-BUF</strong> 的形式交给 GPU 直接贴图，中间不做一次内存拷贝。
+        </p>
+
+        <p>
+          这条路径接不通时的典型现象很有意思：CPU 占用很高，帧率还行，但画面颜色发绿或者整块马赛克。
+          那说明解码是对的，只是像素格式（NV12 / NV15）没有正确映射到 GLES 纹理。
+          HEVC 10bit 尤其容易踩，RK3566 对 10bit 的支持并不完整，遇到就老实退回 8bit 源。
+        </p>
+
+        <blockquote>
+          <p>判断硬解有没有生效，别只看帧率。看 <code>top</code> 里的 kodi 进程：
+          1080p H.264 硬解时 CPU 通常在 20% 上下，软解直接打满。</p>
+        </blockquote>
+
+        <h2>中文界面：字体和 locale</h2>
+
+        <p>
+          Kodi 默认皮肤的字库里没有汉字，切中文之后满屏方块。解决方式是往 skin 的字体目录里塞一份
+          思源黑体（Noto Sans CJK SC），再改 <code>Font.xml</code> 里主字体的名字。
+          体积上去了，但这是唯一不用改皮肤布局的办法。
+        </p>
+
+        <p>
+          另外记得把 <code>LANG</code> 设成 <code>zh_CN.UTF-8</code>，
+          不然文件名里的中文会变成问号——掌机的媒体库基本都在 SD 卡上，这个很常见。
+        </p>
+
+        <h2>手柄：把掌机当遥控器</h2>
+
+        <p>
+          Kodi 认 SDL 的手柄，但掌机的按键布局和 Xbox 手柄对不上。
+          <code>joystick.xml</code> 里把 A/B 对调、方向键映射成导航、Start 当 <code>Select</code>，
+          再给 <code>Back</code> 加一个「长按返回上级」：
+        </p>
+
+        <pre><code>&lt;joystick name="Miyoo Flip Gamepad"&gt;
+  &lt;button id="0"&gt;Select&lt;/button&gt;      &lt;!-- A --&gt;
+  &lt;button id="1"&gt;Back&lt;/button&gt;        &lt;!-- B --&gt;
+  &lt;button id="8"&gt;PlayPause&lt;/button&gt;   &lt;!-- Start --&gt;
+  &lt;axis id="0"&gt;Left/Right&lt;/axis&gt;
+  &lt;axis id="1"&gt;Up/Down&lt;/axis&gt;
+&lt;/joystick&gt;</code></pre>
+
+        <p>
+          顺序别猜，直接用 <code>evtest</code> 打一遍。同型号不同批次的手柄，按键编号都可能不一样。
+        </p>
+
+        <h2>结果</h2>
+
+        <p>
+          1080p H.264 能稳稳跑满，HEVC 8bit 也没问题，10bit 基本放弃；
+          拖动进度条会有一两秒的等待，这是 DMA-BUF 路径重建的代价，可以接受。
+          整体比「软解 + X11」那套方案省下来的不只是帧率，还有机身温度——掌机烫手是真的会影响使用体验的。
+        </p>
+
+        <p>
+          代码和配置都在 <a href="https://github.com/gagadog/kodi-miyoo-flip" target="_blank" rel="noopener">kodi-miyoo-flip</a>，
+          欢迎拿去做别的 RK3566 设备。
+        </p>
+      </div>
+
+      <div class="article-foot">
+        <div class="tags">
+          <span class="tag">Kodi</span>
+          <span class="tag">RK3566</span>
+          <span class="tag">硬解</span>
+          <span class="tag">Mali</span>
+        </div>
+        <a class="more" href="../blog.html">← 返回文章列表</a>
+      </div>
+
+      <nav class="pager">
+        <a href="miyoo-flip-android-port.html"><span class="dir">← 上一篇</span><span class="t">把 Android 游戏搬进 Linux 掌机</span></a>
+        <a class="next" href="miyoo-flip-browser.html"><span class="dir">下一篇 →</span><span class="t">给掌机做一个浏览器</span></a>
+      </nav>
+    </article>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <span class="sig"><b>gagadog</b> · © <span data-year>2026</span> · 手写 HTML，没有构建步骤</span>
+    <div class="footer-links">
+      <a href="https://github.com/gagadog" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.55v-2.1c-3.2.7-3.88-1.4-3.88-1.4-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.5 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .3.2.66.8.55A11.5 11.5 0 0 0 12 .5Z"/></svg>
+        GitHub
+      </a>
+      <a href="../feed.xml">RSS</a>
+      <a href="#main">回到顶部 ↑</a>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/js/posts.js"></script>
+<script src="../assets/js/site.js"></script>
+</body>
+</html>

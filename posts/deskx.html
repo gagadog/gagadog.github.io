@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>deskx：把 Android App 变成 Linux 桌面里的独立窗口 — gagadog</title>
+<meta name="description" content="用 Termux:X11 + XFCE + scrcpy 虚拟显示，把每个 Android App 变成 Linux 桌面上的一个独立窗口。">
+<meta name="theme-color" content="#0b0c0e">
+<meta property="og:type" content="article">
+<meta property="og:title" content="deskx：把 Android App 变成 Linux 桌面里的独立窗口">
+<meta property="og:description" content="Termux:X11 + XFCE + scrcpy 虚拟显示的窗口化方案。">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/style.css">
+<script>
+(function () {
+  var t = "dark";
+  try { t = localStorage.getItem("theme") || "dark"; } catch (e) {}
+  document.documentElement.setAttribute("data-theme", t);
+})();
+</script>
+</head>
+<body>
+<div class="progress" data-progress></div>
+<a class="skip-link" href="#main">跳到正文</a>
+
+<header class="site-header is-solid">
+  <div class="container header-inner">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">g</span>
+      <span>gagadog</span>
+    </a>
+    <nav class="nav" id="nav">
+      <a href="../index.html">首页</a>
+      <a href="../blog.html" aria-current="page">文章</a>
+      <a href="../projects.html">项目</a>
+      <a href="../about.html">关于</a>
+    </nav>
+    <div class="header-tools">
+      <a class="icon-btn" href="https://github.com/gagadog" target="_blank" rel="noopener" aria-label="GitHub 主页">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.55v-2.1c-3.2.7-3.88-1.4-3.88-1.4-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.5 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .3.2.66.8.55A11.5 11.5 0 0 0 12 .5Z"/></svg>
+      </a>
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="切换主题">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <button class="icon-btn menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-label="打开菜单">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="container">
+    <article class="article-wrap">
+      <header class="article-head">
+        <nav class="crumbs"><a href="../blog.html">← 文章</a><span>/</span><span>工具</span></nav>
+        <h1>deskx：把 Android App 变成 Linux 桌面里的独立窗口</h1>
+        <div class="article-meta">
+          <time datetime="2026-11-30">2026.11.30</time>
+          <span class="sep"></span><span>6 分钟</span>
+          <span class="sep"></span><span>Termux · scrcpy</span>
+        </div>
+      </header>
+
+      <div class="prose">
+        <p>
+          有些 App 就是只有手机版。用投屏在电脑上开也不是不行，但那是「一整块手机屏幕」摆在桌面上：
+          状态栏、导航栏、不相干的桌面图标全在里面，鼠标点起来还要算缩放比例。
+          用起来总像是隔着玻璃看别人玩手机。
+        </p>
+
+        <p>
+          想要的效果其实很朴素：<strong>一个 App 一个窗口</strong>，能拖、能摆、能 Alt+Tab，
+          和本地程序混在一起用。
+        </p>
+
+        <h2>思路：每个 App 一个虚拟显示</h2>
+
+        <p>
+          scrcpy 从 2.4 开始支持 <code>--new-display</code>，可以凭空创建一个虚拟显示器，
+          并让指定的 App 启动在上面。这意味着「镜像整块手机屏幕」这件事可以彻底不做了——
+          虚拟屏只属于这个 App，窗口比例也可以自己定。
+        </p>
+
+        <pre><code>scrcpy --new-display=1080x1920/420 \
+       --start-app=com.example.app \
+       --no-audio \
+       --window-title="Example"</code></pre>
+
+        <p>
+          <code>1080x1920/420</code> 是「分辨率 / DPI」。DPI 这一步很关键：
+          设得太低，App 会以为自己在平板上，把界面撑成两栏；设得太高，字又小得看不清。
+          420 附近和主流手机一致，兼容性最好。
+        </p>
+
+        <h2>桌面从哪来</h2>
+
+        <p>
+          在 Android 上跑一个 Linux 桌面，目前最稳的组合还是
+          <strong>Termux + Termux:X11</strong>：Termux 提供命令行和包管理，Termux:X11 提供 X server，
+          再装个 XFCE 当桌面环境。它跑在 Android 的图形栈上，不用 root。
+        </p>
+
+        <p>
+          这样一来，桌面是 X11 的，而 scrcpy 的窗口是它自己画的（SDL / 原生窗口），
+          两者可以共存：scrcpy 的窗口会以独立窗口的形式出现在 XFCE 里，
+          跟 xterm、文件管理器并排摆着，这才是想要的样子。
+        </p>
+
+        <h2>deskx 干的那点活</h2>
+
+        <p>
+          手敲上面那条命令太麻烦，而且每次都要记包名。deskx 做的事就是把这套流程包起来：
+          扫描已安装的 App，为每个 App 生成一个 <code>.desktop</code> 文件放进
+          <code>~/.local/share/applications</code>，图标从 APK 里取出来，双击就启动。
+        </p>
+
+        <pre><code># 生成桌面项（示意）
+[Desktop Entry]
+Type=Application
+Name=某 App
+Exec=deskx launch com.example.app --size 1080x1920 --dpi 420
+Icon=/data/data/com.termux/files/home/.local/share/icons/example.png
+Terminal=false</code></pre>
+
+        <p>
+          启动脚本再补几件小事：窗口标题、关闭时回收虚拟显示、
+          以及在退出时把残留的 scrcpy 进程清掉——
+          虚拟显示不释放的话，下一次启动会拿到一个更小的可用分辨率，越开越糊。
+        </p>
+
+        <h2>那些绕不开的妥协</h2>
+
+        <ul>
+          <li>
+            <strong>音频</strong>：默认不出声。要声音得让 scrcpy 走音频转发，
+            Termux 侧的音频输出还得配对，折腾程度不低。我大多时候干脆静音。
+          </li>
+          <li>
+            <strong>输入法</strong>：物理键盘的输入能传进去，但中文输入法要靠手机侧的 IME，
+            候选框会浮在 scrcpy 窗口里，位置有点怪，能用。
+          </li>
+          <li>
+            <strong>性能</strong>：编码、传输、解码三次拷贝，视频类 App 就别指望了。
+            聊天、看文档、刷信息流这类完全够用。
+          </li>
+          <li>
+            <strong>检测</strong>：少数 App 会识别虚拟显示，直接拒绝运行或者闪退。
+            这个没法通杀，只能一个个试。
+          </li>
+        </ul>
+
+        <h2>为什么值得做</h2>
+
+        <p>
+          它把一个「要么全屏投屏、要么别用」的选择，变成了「像普通程序一样用」。
+          多窗口之后，Android App 才真的变成桌面工作流的一部分，而不是一块贴在屏幕上的手机。
+        </p>
+
+        <p>
+          仓库在 <a href="https://github.com/gagadog/deskx" target="_blank" rel="noopener">gagadog/deskx</a>，
+          脚本不多，主要时间都花在调 DPI 和窗口回收上。
+        </p>
+      </div>
+
+      <div class="article-foot">
+        <div class="tags">
+          <span class="tag">deskx</span>
+          <span class="tag">Termux</span>
+          <span class="tag">scrcpy</span>
+          <span class="tag">Linux 桌面</span>
+        </div>
+        <a class="more" href="../blog.html">← 返回文章列表</a>
+      </div>
+
+      <nav class="pager">
+        <a href="miyoo-flip-browser.html"><span class="dir">← 上一篇</span><span class="t">给掌机做一个浏览器</span></a>
+        <a class="next" href="../blog.html"><span class="dir">全部 →</span><span class="t">文章列表</span></a>
+      </nav>
+    </article>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <span class="sig"><b>gagadog</b> · © <span data-year>2026</span> · 手写 HTML，没有构建步骤</span>
+    <div class="footer-links">
+      <a href="https://github.com/gagadog" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.55v-2.1c-3.2.7-3.88-1.4-3.88-1.4-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.5 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .3.2.66.8.55A11.5 11.5 0 0 0 12 .5Z"/></svg>
+        GitHub
+      </a>
+      <a href="../feed.xml">RSS</a>
+      <a href="#main">回到顶部 ↑</a>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/js/posts.js"></script>
+<script src="../assets/js/site.js"></script>
+</body>
+</html>
